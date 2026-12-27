@@ -36,6 +36,8 @@ function buildNav(cur){
   CH.forEach(function(c){
     h+='<a href="#/'+c.id+'/theory" class="'+(cur===c.id?'on':'')+'">'+c.title+'<span class="pg">'+c.pages+' · '+chProgress(c).pct+'%</span></a>';
   });
+  var dn=dueCards('all').length;
+  h+='<a href="#/review" class="'+(cur==='review'?'on':'')+'">Tự kiểm tra tự luận<span class="pg">Nhớ chủ động + lặp lại ngắt quãng · '+dn+' câu đến hạn</span></a>';
   h+='<a href="#/errata" class="'+(cur==='errata'?'on':'')+'">Điểm cần kiểm tra lại</a>';
   nav.innerHTML=h;
 }
@@ -48,7 +50,7 @@ function home(){
     var p=chProgress(c);tm+=p.mc;tt+=p.mt;
     h+='<a class="card home-card" href="#/'+c.id+'/theory"><b>'+c.title+'</b><div class="small">'+p.mt+' trắc nghiệm · '+p.et+' tự luận · '+p.xt+' bài tập</div><div class="bar"><i style="width:'+p.pct+'%"></i></div><div class="small">Hoàn thành '+p.pct+'%</div></a>';
   });
-  h+='</div><div class="card"><b>Mẹo ôn tập</b><ul><li>Làm trắc nghiệm trước, sau đó lọc “Làm sai” để ôn lại những câu hay nhầm.</li><li>Ở phần tự luận và bài tập, thử tự làm rồi mới mở lời giải, tick “Đã thuộc” khi nắm chắc.</li><li>Dùng ô tìm kiếm phía trên để tra nhanh công thức hoặc câu hỏi.</li></ul></div>';
+  h+='</div><a class="card home-card" href="#/review"><b>Tự kiểm tra tự luận</b><div class="small">Nhớ lại chủ động rồi đối chiếu từng ý, ôn lại theo lịch giãn dần. Hôm nay có '+dueCards('all').length+' câu đến hạn.</div></a><div class="card"><b>Mẹo ôn tập</b><ul><li>Làm trắc nghiệm trước, sau đó lọc “Làm sai” để ôn lại những câu hay nhầm.</li><li>Ở phần tự luận và bài tập, thử tự làm rồi mới mở lời giải, tick “Đã thuộc” khi nắm chắc.</li><li>Dùng ô tìm kiếm phía trên để tra nhanh công thức hoặc câu hỏi.</li></ul></div>';
   main.innerHTML=h;
 }
 function theory(c){
@@ -120,6 +122,98 @@ function chapter(c,tab){
     var s=doneState(c.id,i.dataset.k);s[i.dataset.n]=i.checked;store.set(i.dataset.k+':'+c.id,s);buildNav(c.id);
   }});
 }
+/* ---------- tự kiểm tra tự luận (active recall + spaced repetition) ---------- */
+var DAYS=[0,1,3,7,14,30];            // khoảng cách ôn theo hộp 0..5
+var rv={chap:'all',queue:[],total:0,step:'ask',draft:'',ticks:{},done:0,started:false};
+function srs(){return store.get('srs',{})}
+function allCards(chap){
+  var out=[];
+  CH.forEach(function(c){
+    if(chap!=='all'&&chap!==c.id)return;
+    c.essay.forEach(function(q){out.push({key:c.id+':'+q.n,c:c,q:q})});
+  });
+  return out;
+}
+function dueCards(chap){
+  var s=srs(),now=Date.now();
+  return allCards(chap).filter(function(x){var v=s[x.key];return !v||v.due<=now});
+}
+function ptsOf(html){
+  var d=document.createElement('div');d.innerHTML=html;
+  var ul=d.querySelector('ul');
+  var els=[].slice.call(ul?ul.children:d.children);
+  return els.map(function(e){return e.innerHTML});
+}
+function rate(card,grade){ // grade: 0 quên,1 khó,2 nhớ,3 dễ
+  var s=srs(),v=s[card.key]||{box:0,due:0},b=v.box;
+  if(grade===0)b=1;else if(grade===1)b=Math.max(1,b);else if(grade===2)b=Math.min(5,b+1);else b=Math.min(5,b+2);
+  var days=grade===0?0:(grade===1?1:DAYS[b]||1);
+  s[card.key]={box:b,due:Date.now()+days*864e5,last:Date.now()};
+  store.set('srs',s);
+}
+function reviewView(){
+  var s=srs(),h='<h1>Tự kiểm tra lý thuyết tự luận</h1>';
+  if(!rv.started){
+    var all=allCards(rv.chap),due=dueCards(rv.chap);
+    var box=[0,0,0,0,0,0];
+    all.forEach(function(x){box[(s[x.key]||{box:0}).box]++});
+    h+='<p class="lead">Đọc đi đọc lại rất dễ tạo cảm giác “mình hiểu rồi”. Cách hiệu quả hơn là <b>tự nhớ lại</b> rồi mới đối chiếu, và ôn lại theo lịch giãn dần. Mục này làm đúng như vậy cho 25 câu tự luận.</p>';
+    h+='<div class="card"><b>Quy trình mỗi câu</b><ol><li><b>Nhớ lại:</b> đọc câu hỏi, tự viết ra các ý chính (hoặc nói to) mà không nhìn đáp án.</li><li><b>Đối chiếu:</b> bấm “Hiện đáp án”, tick từng ý mà bạn đã nhớ đúng.</li><li><b>Chấm điểm bản thân:</b> chọn Quên / Khó / Nhớ / Dễ. Câu bạn quên sẽ quay lại ngay trong buổi này, câu nhớ tốt sẽ lùi lịch ôn sau 1, 3, 7, 14, 30 ngày.</li></ol><div class="small">Mẹo: với phần chứng minh, hãy thử giải thích bằng lời của mình như đang dạy bạn cùng lớp. Chỗ nào ấp úng là chỗ cần học lại.</div></div>';
+    h+='<div class="toolbar"><select id="rvc"><option value="all">Tất cả chương</option>';
+    CH.forEach(function(c){if(c.essay.length)h+='<option value="'+c.id+'"'+(rv.chap===c.id?' selected':'')+'>'+c.title+' ('+c.essay.length+' câu)</option>'});
+    h+='</select><button class="btn primary" id="rvgo"'+(due.length?'':' disabled')+'>Bắt đầu ôn ('+due.length+' câu đến hạn)</button>';
+    h+='<button class="btn" id="rvall">Ôn lại toàn bộ</button><button class="btn" id="rvrst">Xoá lịch ôn</button></div>';
+    h+='<div class="card"><b>Mức độ thuộc</b> <span class="small">(hộp 0 là chưa ôn, hộp 5 là rất chắc)</span>';
+    for(var i=0;i<6;i++){h+='<div class="small" style="margin-top:8px">Hộp '+i+': '+box[i]+' câu</div><div class="bar"><i style="width:'+(all.length?Math.round(100*box[i]/all.length):0)+'%"></i></div>'}
+    h+='</div>';
+    main.innerHTML=h;
+    $('#rvc').onchange=function(){rv.chap=this.value;render()};
+    $('#rvgo').onclick=function(){startReview(dueCards(rv.chap))};
+    $('#rvall').onclick=function(){startReview(allCards(rv.chap))};
+    $('#rvrst').onclick=function(){if(confirm('Xoá toàn bộ lịch ôn tự luận?')){store.set('srs',{});render()}};
+    return;
+  }
+  var card=rv.queue[0];
+  if(!card){
+    h+='<div class="card"><b>Xong buổi ôn!</b><p>Bạn đã hoàn thành '+rv.done+' lượt ôn. Các câu còn lại sẽ tự đến hạn theo lịch.</p><button class="btn primary" id="rvend">Quay lại</button></div>';
+    main.innerHTML=h;$('#rvend').onclick=function(){rv.started=false;render()};return;
+  }
+  var pts=ptsOf(card.q.a);
+  h+='<div class="small">Còn '+rv.queue.length+' câu trong hàng đợi · '+card.c.title+'</div>';
+  h+='<div class="card q"><div><span class="num">Câu '+card.q.n+'.</span> '+card.q.q+'</div>';
+  if(rv.step==='ask'){
+    h+='<p class="small" style="margin-top:14px">Hãy viết ra những gì bạn nhớ (hoặc nói to), chưa nhìn đáp án. Chỉ có '+pts.length+' ý chính cần nhớ.</p><textarea id="rvtxt" rows="6" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit" placeholder="Gõ câu trả lời của bạn ở đây…">'+esc(rv.draft)+'</textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" id="rvshow">Hiện đáp án</button><button class="btn" id="rvquit">Dừng buổi ôn</button></div></div>';
+    main.innerHTML=h;
+    $('#rvshow').onclick=function(){rv.draft=$('#rvtxt').value;rv.step='check';rv.ticks={};render()};
+    $('#rvquit').onclick=function(){rv.draft=$('#rvtxt').value;rv.started=false;render()};
+    return;
+  }
+  var got=0;pts.forEach(function(_,i){if(rv.ticks[i])got++});
+  var pct=pts.length?Math.round(100*got/pts.length):0;
+  var sug=pct<40?0:pct<70?1:pct<90?2:3;
+  if(rv.draft.trim())h+='<div class="expl" style="margin-top:12px"><b>Câu trả lời của bạn:</b><br>'+esc(rv.draft).replace(/\n/g,'<br>')+'</div>';
+  h+='<h3>Các ý chính, tick ý bạn đã nhớ</h3>';
+  pts.forEach(function(p,i){
+    h+='<label class="card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:8px 0"><input type="checkbox" data-i="'+i+'"'+(rv.ticks[i]?' checked':'')+' style="margin-top:6px"><span>'+p+'</span></label>';
+  });
+  h+='<div class="small">Bạn nhớ được '+got+'/'+pts.length+' ý ('+pct+'%). Gợi ý: <b>'+['Quên','Khó','Nhớ','Dễ'][sug]+'</b></div>';
+  var names=['Quên','Khó','Nhớ','Dễ'];
+  h+='<div class="toolbar" style="margin-top:10px">';
+  names.forEach(function(n,i){h+='<button class="btn'+(i===sug?' primary':'')+'" data-g="'+i+'">'+n+'</button>'});
+  h+='</div></div>';
+  main.innerHTML=h;
+  main.querySelectorAll('input[data-i]').forEach(function(c){c.onchange=function(){rv.ticks[c.dataset.i]=c.checked;var y=window.scrollY;render();window.scrollTo(0,y)}});
+  main.querySelectorAll('button[data-g]').forEach(function(b){b.onclick=function(){
+    var g=+b.dataset.g;rate(card,g);rv.queue.shift();rv.done++;
+    if(g===0)rv.queue.push(card);
+    rv.step='ask';rv.draft='';rv.ticks={};render();window.scrollTo(0,0);
+  }});
+}
+function startReview(list){
+  // xáo trộn nhẹ để tránh học theo thứ tự
+  list=list.slice();for(var i=list.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=list[i];list[i]=list[j];list[j]=t}
+  rv.queue=list;rv.total=list.length;rv.step='ask';rv.draft='';rv.ticks={};rv.done=0;rv.started=true;render();
+}
 function errata(){
   var h='<h1>Điểm cần kiểm tra lại trong tài liệu gốc</h1><p class="lead">Trong lúc tổng hợp, mình đối chiếu lại đáp án và số liệu bằng cách tự tính. Dưới đây là những chỗ không khớp hoặc mơ hồ. Đây là nhận xét của mình, không phải kết luận của tác giả tài liệu, nên cần xác nhận với giảng viên.</p>';
   var it=[
@@ -164,6 +258,7 @@ function render(){
   var cur='home';
   if(sq.trim().length>1){searchView(sq);cur='';}
   else if(!p[0]){home()}
+  else if(p[0]==='review'){reviewView();cur='review'}
   else if(p[0]==='errata'){errata();cur='errata'}
   else if(byId[p[0]]){var tab=p[1]||'theory';if(!/^(theory|mcq|essay|ex)$/.test(tab))tab='theory';chapter(byId[p[0]],tab);cur=p[0]}
   else home();
