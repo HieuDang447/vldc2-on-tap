@@ -144,6 +144,12 @@ function ptsOf(html){
   var els=[].slice.call(ul?ul.children:d.children);
   return els.map(function(e){return e.innerHTML});
 }
+function headOf(html,i){
+  var d=document.createElement('div');d.innerHTML=html;
+  var b=d.querySelector('b,strong');
+  var t=b&&d.firstChild===b?b.textContent.replace(/[:：]\s*$/,''):'';
+  return t||('Ý '+(i+1));
+}
 function rate(card,grade){ // grade: 0 quên,1 khó,2 nhớ,3 dễ
   var s=srs(),v=s[card.key]||{box:0,due:0},b=v.box;
   if(grade===0)b=1;else if(grade===1)b=Math.max(1,b);else if(grade===2)b=Math.min(5,b+1);else b=Math.min(5,b+2);
@@ -158,7 +164,7 @@ function reviewView(){
     var box=[0,0,0,0,0,0];
     all.forEach(function(x){box[(s[x.key]||{box:0}).box]++});
     h+='<p class="lead">Đọc đi đọc lại rất dễ tạo cảm giác “mình hiểu rồi”. Cách hiệu quả hơn là <b>tự nhớ lại</b> rồi mới đối chiếu, và ôn lại theo lịch giãn dần. Mục này làm đúng như vậy cho 25 câu tự luận.</p>';
-    h+='<div class="card"><b>Quy trình mỗi câu</b><ol><li><b>Nhớ lại:</b> đọc câu hỏi, tự viết ra các ý chính (hoặc nói to) mà không nhìn đáp án.</li><li><b>Đối chiếu:</b> bấm “Hiện đáp án”, tick từng ý mà bạn đã nhớ đúng.</li><li><b>Chấm điểm bản thân:</b> chọn Quên / Khó / Nhớ / Dễ. Câu bạn quên sẽ quay lại ngay trong buổi này, câu nhớ tốt sẽ lùi lịch ôn sau 1, 3, 7, 14, 30 ngày.</li></ol><div class="small">Mẹo: với phần chứng minh, hãy thử giải thích bằng lời của mình như đang dạy bạn cùng lớp. Chỗ nào ấp úng là chỗ cần học lại.</div></div>';
+    h+='<div class="card"><b>Quy trình mỗi câu</b><ol><li><b>Nhớ lại:</b> đọc câu hỏi, tự nhẩm lại các ý chính (không cần viết công thức), chỉ nhìn khung gợi ý.</li><li><b>Đối chiếu:</b> bấm “Hiện đáp án”, tick từng ý mà bạn đã nhớ đúng.</li><li><b>Chấm điểm bản thân:</b> chọn Quên / Khó / Nhớ / Dễ. Câu bạn quên sẽ quay lại ngay trong buổi này, câu nhớ tốt sẽ lùi lịch ôn sau 1, 3, 7, 14, 30 ngày.</li></ol><div class="small">Mẹo: với phần chứng minh, hãy thử giải thích bằng lời của mình như đang dạy bạn cùng lớp. Chỗ nào ấp úng là chỗ cần học lại.</div></div>';
     h+='<div class="toolbar"><select id="rvc"><option value="all">Tất cả chương</option>';
     CH.forEach(function(c){if(c.essay.length)h+='<option value="'+c.id+'"'+(rv.chap===c.id?' selected':'')+'>'+c.title+' ('+c.essay.length+' câu)</option>'});
     h+='</select><button class="btn primary" id="rvgo"'+(due.length?'':' disabled')+'>Bắt đầu ôn ('+due.length+' câu đến hạn)</button>';
@@ -182,16 +188,17 @@ function reviewView(){
   h+='<div class="small">Còn '+rv.queue.length+' câu trong hàng đợi · '+card.c.title+'</div>';
   h+='<div class="card q"><div><span class="num">Câu '+card.q.n+'.</span> '+card.q.q+'</div>';
   if(rv.step==='ask'){
-    h+='<p class="small" style="margin-top:14px">Hãy viết ra những gì bạn nhớ (hoặc nói to), chưa nhìn đáp án. Chỉ có '+pts.length+' ý chính cần nhớ.</p><textarea id="rvtxt" rows="6" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit" placeholder="Gõ câu trả lời của bạn ở đây…">'+esc(rv.draft)+'</textarea><div class="toolbar" style="margin-top:10px"><button class="btn primary" id="rvshow">Hiện đáp án</button><button class="btn" id="rvquit">Dừng buổi ôn</button></div></div>';
+    h+='<p class="small" style="margin-top:14px">Chỉ cần nhẩm trong đầu (hoặc nói to), không cần viết công thức. Câu này có <b>'+pts.length+' ý chính</b>. Các ý dưới đây là gợi ý khung, hãy cố nhớ nội dung từng ý rồi mới bấm hiện đáp án.</p><ol class="rvhints">';
+    pts.forEach(function(p,i){h+='<li>'+esc(headOf(p,i))+'</li>'});
+    h+='</ol><div class="toolbar" style="margin-top:10px"><button class="btn primary" id="rvshow">Hiện đáp án</button><button class="btn" id="rvquit">Dừng buổi ôn</button></div></div>';
     main.innerHTML=h;
-    $('#rvshow').onclick=function(){rv.draft=$('#rvtxt').value;rv.step='check';rv.ticks={};render()};
-    $('#rvquit').onclick=function(){rv.draft=$('#rvtxt').value;rv.started=false;render()};
+    $('#rvshow').onclick=function(){rv.step='check';rv.ticks={};render()};
+    $('#rvquit').onclick=function(){rv.started=false;render()};
     return;
   }
   var got=0;pts.forEach(function(_,i){if(rv.ticks[i])got++});
   var pct=pts.length?Math.round(100*got/pts.length):0;
   var sug=pct<40?0:pct<70?1:pct<90?2:3;
-  if(rv.draft.trim())h+='<div class="expl" style="margin-top:12px"><b>Câu trả lời của bạn:</b><br>'+esc(rv.draft).replace(/\n/g,'<br>')+'</div>';
   h+='<h3>Các ý chính, tick ý bạn đã nhớ</h3>';
   pts.forEach(function(p,i){
     h+='<label class="card" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:8px 0"><input type="checkbox" data-i="'+i+'"'+(rv.ticks[i]?' checked':'')+' style="margin-top:6px"><span>'+p+'</span></label>';

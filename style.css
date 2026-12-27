@@ -83,3 +83,4 @@ details.card[open]>summary::before{transform:rotate(90deg)}
   main{padding:16px 16px 70px}
   .brand{font-size:15px}
 }
+.rvhints{margin:10px 0 0;padding-left:22px}.rvhints li{margin:6px 0;font-weight:600}
