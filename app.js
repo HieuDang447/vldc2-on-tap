@@ -163,7 +163,7 @@ function reviewView(){
     var all=allCards(rv.chap),due=dueCards(rv.chap);
     var box=[0,0,0,0,0,0];
     all.forEach(function(x){box[(s[x.key]||{box:0}).box]++});
-    h+='<p class="lead">Đọc đi đọc lại rất dễ tạo cảm giác “mình hiểu rồi”. Cách hiệu quả hơn là <b>tự nhớ lại</b> rồi mới đối chiếu, và ôn lại theo lịch giãn dần. Mục này làm đúng như vậy cho 25 câu tự luận.</p>';
+    h+='<p class="lead">Đọc đi đọc lại rất dễ tạo cảm giác “mình hiểu rồi”. Cách hiệu quả hơn là <b>tự nhớ lại</b> rồi mới đối chiếu, và ôn lại theo lịch giãn dần. Mục này làm đúng như vậy cho các câu tự luận trong tài liệu và phần đề luyện.</p>';
     h+='<div class="card"><b>Quy trình mỗi câu</b><ol><li><b>Nhớ lại:</b> đọc câu hỏi, tự nhẩm lại các ý chính (không cần viết công thức), chỉ nhìn khung gợi ý.</li><li><b>Đối chiếu:</b> bấm “Hiện đáp án”, tick từng ý mà bạn đã nhớ đúng.</li><li><b>Chấm điểm bản thân:</b> chọn Quên / Khó / Nhớ / Dễ. Câu bạn quên sẽ quay lại ngay trong buổi này, câu nhớ tốt sẽ lùi lịch ôn sau 1, 3, 7, 14, 30 ngày.</li></ol><div class="small">Mẹo: với phần chứng minh, hãy thử giải thích bằng lời của mình như đang dạy bạn cùng lớp. Chỗ nào ấp úng là chỗ cần học lại.</div></div>';
     h+='<div class="toolbar"><select id="rvc"><option value="all">Tất cả chương</option>';
     CH.forEach(function(c){if(c.essay.length)h+='<option value="'+c.id+'"'+(rv.chap===c.id?' selected':'')+'>'+c.title+' ('+c.essay.length+' câu)</option>'});
